@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#020617" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="description" content="Aplikasi analisa kripto futures lengkap: chart, indikator, sinyal multi-timeframe, kalkulator posisi, funding rate, jurnal trading, dan alert harga." />
+<title>CryptoFutures Pro - Analisa Kripto Futures</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html, body { -webkit-tap-highlight-color: transparent; }
+  body { overscroll-behavior-y: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 1rem; padding: 1rem; }
+  .inp { width: 100%; background: #0b1220; border: 1px solid #334155; border-radius: .6rem; padding: .55rem .7rem; color: #e2e8f0; font-size: .9rem; outline: none; color-scheme: dark; }
+  .inp:focus { border-color: #22d3ee; }
+  .inp.sm { width: auto; padding: .35rem .5rem; font-size: .8rem; }
+  .btn-primary { width: 100%; background: linear-gradient(90deg, #06b6d4, #3b82f6); color: #fff; font-weight: 600; padding: .7rem; border-radius: .75rem; }
+  .btn-sec { width: 100%; background: #1e293b; color: #e2e8f0; font-weight: 600; padding: .65rem; border-radius: .75rem; border: 1px solid #334155; }
+  .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .6rem; border: 1px solid #334155; border-radius: 999px; color: #cbd5e1; font-size: .75rem; }
+  .chip input { accent-color: #22d3ee; }
+  .kv { display: flex; justify-content: space-between; background: #0b1220; border-radius: .6rem; padding: .45rem .6rem; }
+  .kv span { color: #94a3b8; }
+  .kv b { font-weight: 600; }
+  .nav-btn .bar { height: 3px; width: 24px; border-radius: 3px; background: #22d3ee; opacity: 0; margin-bottom: 2px; }
+  .nav-btn.active .bar { opacity: 1; }
+  details summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+  details { border-bottom: 1px solid #1e293b; }
+  details p { color: #94a3b8; font-size: .85rem; padding-bottom: .6rem; line-height: 1.5; }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+<div class="max-w-xl mx-auto min-h-screen relative pb-28">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 pt-3 pb-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="text-lg font-bold leading-tight">⚡ CryptoFutures <span class="text-cyan-400">Pro</span></h1>
+        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+          <span id="statusDot" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="statusText" class="truncate">Menghubungkan...</span>
+          <span>•</span><span id="clock" class="tabular-nums">--:--:--</span>
+        </div>
+      </div>
+      <select id="globalSymbol" class="inp sm font-semibold"></select>
+    </div>
+    <div class="mt-2 flex items-baseline gap-2">
+      <span id="hdrPrice" class="text-2xl font-bold tabular-nums">--</span>
+      <span id="hdrChange" class="text-sm font-semibold text-slate-400">--</span>
+    </div>
+  </header>
+
+  <!-- ================= HOME ================= -->
+  <section id="view-home" class="view p-4 space-y-4">
+    <div class="grid grid-cols-2 gap-3">
+      <div class="card">
+        <div class="text-xs text-slate-400">Fear &amp; Greed Index</div>
+        <div id="fgValue" class="text-2xl font-bold">--</div>
+        <div id="fgLabel" class="text-xs text-slate-400">Memuat...</div>
+      </div>
+      <div class="card">
+        <div class="text-xs text-slate-400">Breadth Pasar (24j)</div>
+        <div class="text-2xl font-bold"><span id="gainers" class="text-green-400">0</span> <span class="text-slate-500">/</span> <span id="losers" class="text-red-400">0</span></div>
+        <div class="text-xs text-slate-400">Naik / Turun</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-semibold">Pasar Futures USDT-M</h2>
+        <select id="sortSel" class="inp sm">
+          <option value="vol">Volume</option>
+          <option value="gain">Top Naik</option>
+          <option value="loss">Top Turun</option>
+        </select>
+      </div>
+      <div id="coinList" class="divide-y divide-slate-800"></div>
+    </div>
+
+    <div class="card text-xs text-slate-400 leading-relaxed">
+      Tap koin untuk membuka analisa chart lengkap. Harga diperbarui otomatis setiap 5 detik dari data publik Binance Futures.
+    </div>
+  </section>
+
+  <!-- ================= CHART ================= -->
+  <section id="view-chart" class="view hidden p-4 space-y-4">
+    <div class="card space-y-3">
+      <div class="flex gap-2 overflow-x-auto no-scrollbar" id="tfBar"></div>
+      <div id="chartBox" class="w-full h-[320px] rounded-lg overflow-hidden"></div>
+      <div class="flex flex-wrap gap-2">
+        <label class="chip"><input type="checkbox" id="tEma" checked> EMA 20/50</label>
+        <label class="chip"><input type="checkbox" id="tBb"> Bollinger</label>
+        <label class="chip"><input type="checkbox" id="tVol" checked> Volume</label>
+        <label class="chip"><input type="checkbox" id="tPlan" checked> Garis Trade</label>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-2" id="statGrid"></div>
+    <div class="card" id="analysisCardChart">
+      <p class="text-sm text-slate-400">Memuat analisa...</p>
+    </div>
+  </section>
+
+  <!-- ================= SINYAL ================= -->
+  <section id="view-sinyal" class="view hidden p-4 space-y-4">
+    <div class="card" id="mtfVerdict">
+      <p class="text-sm text-slate-400">Memuat analisa multi-timeframe...</p>
+    </div>
+
+    <div class="card">
+      <h2 class="font-semibold mb-3">Multi-Timeframe</h2>
+      <div id="mtfTable" class="space-y-2 text-sm"></div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Rencana Trade (ATR)</h2>
+        <select id="planTf" class="inp sm">
+          <option value="15m">15m</option>
+          <option value="1h" selected>1h</option>
+          <option value="4h">4h</option>
+          <option value="1d">1d</option>
+        </select>
+      </div>
+      <div id="planBox" class="text-sm"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="font-semibold mb-3">Support, Resistance &amp; Fibonacci</h2>
+      <div id="srBox" class="space-y-2 text-sm"></div>
+    </div>
+  </section>
+
+  <!-- ================= KALKULATOR ================= -->
+  <section id="view-calc" class="view hidden p-4 space-y-4">
+    <div class="card space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <button data-side="long" class="sideBtn py-2.5 rounded-xl font-bold border border-slate-700 bg-slate-800 text-slate-300">🟢 LONG</button>
+        <button data-side="short" class="sideBtn py-2.5 rounded-xl font-bold border border-slate-700 bg-slate-800 text-slate-300">🔴 SHORT</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-xs text-slate-400">Saldo (USDT)<input id="cBal" type="number" step="any" value="1000" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Risiko per trade (%)<input id="cRisk" type="number" step="any" value="1" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Harga Entry<input id="cEntry" type="number" step="any" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Stop Loss<input id="cSl" type="number" step="any" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Take Profit<input id="cTp" type="number" step="any" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Margin (USDT)<input id="cMargin" type="number" step="any" value="100" class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400 col-span-2">Leverage: <b class="text-cyan-400 text-sm"><span id="cLevVal">10</span>x</b>
+          <input id="cLev" type="range" min="1" max="125" value="10" class="w-full mt-2 accent-cyan-400">
+        </label>
+      </div>
+      <button id="cFillPrice" class="btn-sec">⚙️ Isi dari harga pasar + SL/TP berbasis ATR</button>
+    </div>
+    <div class="card" id="calcOut"></div>
+  </section>
+
+  <!-- ================= FUNDING & OI ================= -->
+  <section id="view-funding" class="view hidden p-4 space-y-4">
+    <div class="card text-xs text-slate-400 leading-relaxed">
+      <b class="text-slate-200">Funding rate</b> positif = long membayar short (pasar condong long).
+      Negatif = short membayar long. Dibayar setiap 8 jam. <b class="text-slate-200">Open Interest</b> = total posisi terbuka.
+    </div>
+    <div class="card">
+      <h2 class="font-semibold mb-2">Funding Rate &amp; Open Interest</h2>
+      <div id="fundingList" class="divide-y divide-slate-800 text-sm"></div>
+    </div>
+    <div class="card">
+      <h2 class="font-semibold mb-2">Long / Short Ratio Akun (1H)</h2>
+      <div id="lsList" class="space-y-3 text-sm"></div>
+    </div>
+  </section>
+
+  <!-- ================= JURNAL ================= -->
+  <section id="view-journal" class="view hidden p-4 space-y-4">
+    <div class="grid grid-cols-2 gap-3" id="jStats"></div>
+    <div class="card">
+      <h2 class="font-semibold mb-3">Catat Trade Baru</h2>
+      <form id="jForm" class="grid grid-cols-2 gap-3">
+        <label class="block text-xs text-slate-400">Koin<select id="jSym" class="inp mt-1"></select></label>
+        <label class="block text-xs text-slate-400">Arah<select id="jSide" class="inp mt-1"><option value="long">Long</option><option value="short">Short</option></select></label>
+        <label class="block text-xs text-slate-400">Entry<input id="jEntry" type="number" step="any" required class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Exit<input id="jExit" type="number" step="any" required class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Margin (USDT)<input id="jMargin" type="number" step="any" required class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400">Leverage (x)<input id="jLev" type="number" step="any" value="10" required class="inp mt-1"></label>
+        <label class="block text-xs text-slate-400 col-span-2">Catatan<input id="jNote" class="inp mt-1" placeholder="Setup, alasan entry, emosi..."></label>
+        <div class="col-span-2"><button type="submit" class="btn-primary">💾 Simpan Trade</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2 class="font-semibold">Riwayat Trade</h2>
+      <div id="jList" class="space-y-2 mt-3"></div>
+    </div>
+  </section>
+
+  <!-- ================= ALERT ================= -->
+  <section id="view-alert" class="view hidden p-4 space-y-4">
+    <div class="card">
+      <h2 class="font-semibold mb-3">Pasang Alert Harga</h2>
+      <form id="aForm" class="grid grid-cols-2 gap-3">
+        <label class="block text-xs text-slate-400">Koin<select id="aSym" class="inp mt-1"></select></label>
+        <label class="block text-xs text-slate-400">Kondisi<select id="aCond" class="inp mt-1"><option value="above">Naik ke ≥</option><option value="below">Turun ke ≤</option></select></label>
+        <label class="block text-xs text-slate-400 col-span-2">Target harga<input id="aPrice" type="number" step="any" required class="inp mt-1"></label>
+        <div class="col-span-2"><button type="submit" class="btn-primary">🔔 Pasang Alert</button></div>
+      </form>
+      <p class="text-xs text-slate-500 mt-3">Alert dicek setiap 5 detik selama halaman terbuka. Notifikasi berupa pop-up, getaran, dan notifikasi browser (jika diizinkan).</p>
+    </div>
+    <div class="card">
+      <h2 class="font-semibold">Daftar Alert</h2>
+      <div id="aList" class="space-y-2 mt-3"></div>
+    </div>
+  </section>
+
+  <!-- ================= INFO ================= -->
+  <section id="view-info" class="view hidden p-4 space-y-4">
+    <div class="card">
+      <h2 class="font-semibold mb-2">📘 Glosarium Futures</h2>
+      <details><summary>Futures &amp; Perpetual</summary><p>Kontrak derivatif tanpa tanggal expired (perpetual). Kamu bisa profit dari harga naik (long) maupun turun (short).</p></details>
+      <details><summary>Leverage</summary><p>Pengali daya beli. Leverage 10x berarti margin 100 USDT mengendalikan posisi 1.000 USDT. Keuntungan & kerugian ikut diperbesar.</p></details>
+      <details><summary>Margin (Isolated / Cross)</summary><p>Isolated: margin hanya untuk satu posisi. Cross: seluruh saldo dipakai sebagai penahan posisi.</p></details>
+      <details><summary>Likuidasi</summary><p>Posisi ditutup paksa exchange saat kerugian mendekati margin. Makin tinggi leverage, makin dekat harga likuidasi.</p></details>
+      <details><summary>Funding Rate</summary><p>Pembayaran berkala antara long dan short (tiap 8 jam) agar harga futures mendekati harga spot.</p></details>
+      <details><summary>Open Interest (OI)</summary><p>Total kontrak yang masih terbuka. OI naik bersama harga = tren kuat. OI turun = posisi ditutup.</p></details>
+      <details><summary>Mark Price</summary><p>Harga acuan untuk menghitung PnL dan likuidasi, mencegah manipulasi sesaat.</p></details>
+      <details><summary>Stop Loss &amp; Take Profit</summary><p>SL = batas kerugian otomatis. TP = target profit otomatis. Selalu pasang SL.</p></details>
+      <details><summary>Risk / Reward (R:R)</summary><p>Perbandingan potensi profit dibanding risiko. R:R 1:2 berarti target profit 2x lipat dari risiko.</p></details>
+      <details><summary>EMA, RSI, MACD, Bollinger, ATR</summary><p>EMA = rata-rata harga eksponensial (tren). RSI = momentum (overbought &gt;70, oversold &lt;30). MACD = selisih EMA 12/26 (momentum tren). Bollinger = volatilitas. ATR = rata-rata rentang harga, dipakai untuk jarak SL/TP.</p></details>
+      <details><summary>Fibonacci Retracement</summary><p>Level koreksi 38.2%, 50%, dan 61.8% sering menjadi area support/resistance sementara.</p></details>
+    </div>
+
+    <div class="card">
+      <h2 class="font-semibold mb-2">🛡️ Aturan Manajemen Risiko</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm text-slate-300">
+        <li>Risiko maksimal 1–2% dari saldo untuk setiap trade.</li>
+        <li>Gunakan leverage rendah (3–10x) untuk pemula. Leverage tinggi = likuidasi cepat.</li>
+        <li>Selalu pasang Stop Loss sebelum entry, jangan pernah memindahkannya menjauh.</li>
+        <li>Jangan all-in dan jangan menambah posisi rugi (averaging down tanpa rencana).</li>
+        <li>Tetapkan batas kerugian harian dan berhenti jika tercapai.</li>
+        <li>Catat setiap trade di Jurnal untuk evaluasi performa.</li>
+        <li>Hindari FOMO: tunggu konfirmasi multi-timeframe di menu Sinyal.</li>
+      </ul>
+    </div>
+
+    <div class="card text-xs text-amber-300 leading-relaxed">
+      ⚠️ <b>Disclaimer:</b> Aplikasi ini hanya alat bantu analisa teknikal dan edukasi. Bukan saran keuangan atau ajakan membeli/menjual aset.
+      Trading futures berisiko tinggi dan dapat menyebabkan kehilangan seluruh modal. Lakukan riset sendiri (DYOR).
+    </div>
+  </section>
+
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-[60] hidden w-[90%] max-w-sm bg-slate-800 border border-cyan-500 rounded-xl p-3 shadow-xl text-sm"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="fixed bottom-0 left-0 right-0 z-50 bg-slate-950/95 backdrop-blur border-t border-slate-800 pb-safe">
+  <div class="max-w-xl mx-auto flex overflow-x-auto no-scrollbar" id="bottomNav">
+    <button data-view="home" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">🏠</span><span class="mt-1">Home</span></button>
+    <button data-view="chart" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">📈</span><span class="mt-1">Chart</span></button>
+    <button data-view="sinyal" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">🧭</span><span class="mt-1">Sinyal</span></button>
+    <button data-view="calc" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">🧮</span><span class="mt-1">Kalkulator</span></button>
+    <button data-view="funding" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">💰</span><span class="mt-1">Funding</span></button>
+    <button data-view="journal" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">📒</span><span class="mt-1">Jurnal</span></button>
+    <button data-view="alert" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">🔔</span><span class="mt-1">Alert</span></button>
+    <button data-view="info" class="nav-btn flex flex-col items-center justify-end min-w-[68px] flex-1 pt-2 pb-2 text-[11px] text-slate-400"><span class="bar"></span><span class="text-lg leading-none">📚</span><span class="mt-1">Info</span></button>
+  </div>
+</nav>
+
+<script>
+/* =========================================================
+   CONFIG
+   ========================================================= */
+const BASE = 'https://fapi.binance.com';
+const COINS = [
+  { s: 'BTCUSDT', n: 'Bitcoin' }, { s: 'ETHUSDT', n: 'Ethereum' }, { s: 'SOLUSDT', n: 'Solana' },
+  { s: 'BNBUSDT', n: 'BNB' }, { s: 'XRPUSDT', n: 'XRP' }, { s: 'DOGEUSDT', n: 'Dogecoin' },
+  { s: 'ADAUSDT', n: 'Cardano' }, { s: 'AVAXUSDT', n: 'Avalanche' }, { s: 'LINKUSDT', n: 'Chainlink' },
+  { s: 'SUIUSDT', n: 'Sui' }, { s: 'PEPEUSDT', n: 'Pepe' }, { s: 'LTCUSDT', n: 'Litecoin' }
+];
+const COIN_SET = new Set(COINS.map(c => c.s));
+const DEMO_PRICE = { BTCUSDT: 95000, ETHUSDT: 3500, SOLUSDT: 180, BNBUSDT: 650, XRPUSDT: 2.3, DOGEUSDT: 0.35, ADAUSDT: 0.9, AVAXUSDT: 38, LINKUSDT: 18, SUIUSDT: 3.8, PEPEUSDT: 0.000019, LTCUSDT: 105 };
+const TFS = ['1m', '5m', '15m', '1h', '4h', '1d'];
+const MTF = ['15m', '1h', '4h', '1d'];
+const MTF_W = { '15m': 0.15, '1h': 0.25, '4h': 0.3, '1d': 0.3 };
+const TF_MS = { '1m': 60e3, '5m': 300e3, '15m': 900e3, '1h': 3600e3, '4h': 14400e3, '1d': 86400e3 };
+const FEE = 0.0004; // taker fee per sisi (0.04%)
+
+/* =========================================================
+   STATE
+   ========================================================= */
+function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }
+function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+
+const state = {
+  symbol: 'BTCUSDT',
+  tf: '1h',
+  view: 'home',
+  tickers: {},
+  premium: {},
+  live: false,
+  klines: null,
+  chartA: null,
+  mtf: {},
+  sortBy: 'vol',
+  calcSide: 'long',
+  priceLines: [],
+  journal: load('cfp_journal', []),
+  alerts: load('cfp_alerts', [])
+};
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const baseName = s => s.replace('USDT', '');
+const colorC = v => v >= 0 ? 'text-green-400' : 'text-red-400';
+const pctStr = (v, d = 2) => (v >= 0 ? '+' : '') + v.toFixed(d) + '%';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const roundP = x => +Number(x).toPrecision(6);
+
+function fmtP(p) {
+  if (p == null || isNaN(p)) return '--';
+  const a = Math.abs(p);
+  const d = a >= 1000 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 5 : 8;
+  return Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function fmtN(n, d = 2) {
+  if (n == null || isNaN(n)) return '--';
+  return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function fmtVol(v) {
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+  return v.toFixed(0);
+}
+function statCard(label, val, cls = '') {
+  return `<div class="card text-center"><div class="text-[11px] text-slate-400">${label}</div><div class="text-lg font-bold tabular-nums ${cls}">${val}</div></div>`;
+}
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 4000);
+}
+function notify(msg) {
+  toast(msg);
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification('CryptoFutures Pro', { body: msg }); } catch (e) {}
+  }
+}
+
+/* last non-null value (k = 0 terakhir, k = 1 sebelumnya, dst) */
+function lv(a, k = 0) {
+  let c = 0;
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (a[i] != null) { if (c === k) return a[i]; c++; }
+  }
+  return null;
+}
+
+/* =========================================================
+   INDIKATOR TEKNIKAL
+   ========================================================= */
+function ema(arr, p) {
+  const out = new Array(arr.length).fill(null);
+  if (arr.length < p) return out;
+  const k = 2 / (p + 1);
+  let s = 0;
+  for (let i = 0; i < p; i++) s += arr[i];
+  let prev = s / p;
+  out[p - 1] = prev;
+  for (let i = p; i < arr.length; i++) {
+    prev = arr[i] * k + prev * (1 - k);
+    out[i] = prev;
+  }
+  return out;
+}
+function sma(arr, p) {
+  const out = new Array(arr.length).fill(null);
+  let s = 0;
+  for (let i = 0; i < arr.length; i++) {
+    s += arr[i];
+    if (i >= p) s -= arr[i - p];
+    if (i >= p - 1) out[i] = s / p;
+  }
+  return out;
+}
+function rsi(c, p = 14) {
+  const out = new Array(c.length).fill(null);
+  if (c.length <= p) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= p; i++) {
+    const d = c[i] - c[i - 1];
+    if (d >= 0) g += d; else l -= d;
+  }
+  g /= p; l /= p;
+  out[p] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = p + 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1];
+    g = (g * (p - 1) + Math.max(d, 0)) / p;
+    l = (l * (p - 1) + Math.max(-d, 0)) / p;
+    out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+function macd(c) {
+  const e12 = ema(c, 12), e26 = ema(c, 26);
+  const line = c.map((_, i) => (e12[i] != null && e26[i] != null) ? e12[i] - e26[i] : null);
+  const valid = line.filter(x => x != null);
+  const sigVals = ema(valid, 9);
+  const signal = new Array(c.length).fill(null);
+  let j = 0;
+  for (let i = 0; i < c.length; i++) {
+    if (line[i] != null) { signal[i] = sigVals[j]; j++; }
+  }
+  const hist = c.map((_, i) => (line[i] != null && signal[i] != null) ? line[i] - signal[i] : null);
+  return { line, signal, hist };
+}
+function bollinger(c, p = 20, m = 2) {
+  const up = [], mid = [], lo = [];
+  for (let i = 0; i < c.length; i++) {
+    if (i < p - 1) { up.push(null); mid.push(null); lo.push(null); continue; }
+    let s = 0;
+    for (let j = i - p + 1; j <= i; j++) s += c[j];
+    const avg = s / p;
+    let v = 0;
+    for (let j = i - p + 1; j <= i; j++) v += (c[j] - avg) ** 2;
+    const sd = Math.sqrt(v / p);
+    mid.push(avg); up.push(avg + m * sd); lo.push(avg - m * sd);
+  }
+  return { upper: up, mid, lower: lo };
+}
+function atr(h, l, c, p = 14) {
+  const tr = h.map((x, i) => i === 0 ? x - l[i] : Math.max(x - l[i], Math.abs(x - c[i - 1]), Math.abs(l[i] - c[i - 1])));
+  const out = new Array(h.length).fill(null);
+  if (h.length <= p) return out;
+  let a = 0;
+  for (let i = 1; i <= p; i++) a += tr[i];
+  a /= p;
+  out[p] = a;
+  for (let i = p + 1; i < h.length; i++) {
+    a = (a * (p - 1) + tr[i]) / p;
+    out[i] = a;
+  }
+  return out;
+}
+
+/* =========================================================
+   ANALISA: skor -100..+100, sinyal, rencana trade
+   ========================================================= */
+function verdictOf(s) {
+  if (s >= 45) return 'STRONG LONG 🚀';
+  if (s >= 15) return 'LONG 📈';
+  if (s <= -45) return 'STRONG SHORT 🩸';
+  if (s <= -15) return 'SHORT 📉';
+  return 'NETRAL ⏸️ (tunggu)';
+}
+function verdictCls(v) {
+  return v.includes('LONG') ? 'text-green-400' : v.includes('SHORT') ? 'text-red-400' : 'text-yellow-300';
+}
+function scoreBar(s) {
+  const w = Math.min(Math.abs(s) / 2, 50);
+  const bar = s >= 0
+    ? `<div class="absolute top-0 bottom-0 left-1/2 bg-green-500 rounded-r" style="width:${w}%"></div>`
+    : `<div class="absolute top-0 bottom-0 right-1/2 bg-red-500 rounded-l" style="width:${w}%"></div>`;
+  return `<div class="relative h-2.5 bg-slate-800 rounded-full overflow-hidden mt-3"><div class="absolute top-0 bottom-0 left-1/2 w-px bg-slate-500 z-10"></div>${bar}</div>
+          <div class="flex justify-between text-[10px] text-slate-500 mt-1"><span>SHORT -100</span><span>NETRAL</span><span>LONG +100</span></div>`;
+}
+
+function analyze(k) {
+  const c = k.map(x => x.close), h = k.map(x => x.high), l = k.map(x => x.low), v = k.map(x => x.volume);
+  const n = c.length, last = c[n - 1], lc = k[n - 1];
+
+  const e20 = lv(ema(c, 20)), e50 = lv(ema(c, 50));
+  const e200 = n >= 200 ? lv(ema(c, 200)) : null;
+  const r = lv(rsi(c, 14));
+  const m = macd(c);
+  const mLine = lv(m.line), mSig = lv(m.signal), mHist = lv(m.hist), mHistPrev = lv(m.hist, 1);
+  const bb = bollinger(c, 20, 2);
+  const bbU = lv(bb.upper), bbL = lv(bb.lower), bbM = lv(bb.mid);
+  const at = lv(atr(h, l, c, 14));
+  const volAvg = lv(sma(v, 20));
+  const volRatio = volAvg ? v[n - 1] / volAvg : 1;
+  const base10 = c[Math.max(0, n - 11)];
+  const mom = (last - base10) / base10 * 100;
+
+  const signals = [];
+  let score = 0;
+  const add = (name, s, note) => { signals.push({ name, s, note }); score += s; };
+
+  add('Harga vs EMA20', last > e20 ? 1 : -1, last > e20 ? 'Di atas (bullish)' : 'Di bawah (bearish)');
+  add('Harga vs EMA50', last > e50 ? 1 : -1, last > e50 ? 'Di atas (bullish)' : 'Di bawah (bearish)');
+  if (e200 != null) add('Harga vs EMA200 (tren besar)', last > e200 ? 2 : -2, last > e200 ? 'Tren naik jangka panjang' : 'Tren turun jangka panjang');
+  add('EMA20 vs EMA50', e20 > e50 ? 1 : -1, e20 > e50 ? 'Golden cross' : 'Death cross');
+
+  let rs, rn;
+  if (r >= 70) { rs = -2; rn = 'Overbought (rawan koreksi)'; }
+  else if (r <= 30) { rs = 2; rn = 'Oversold (potensi rebound)'; }
+  else if (r >= 50) { rs = 1; rn = 'Momentum bullish'; }
+  else { rs = -1; rn = 'Momentum bearish'; }
+  add(`RSI (${fmtN(r, 1)})`, rs, rn);
+
+  add('MACD vs Signal', mLine > mSig ? 1 : -1, mLine > mSig ? 'MACD di atas signal' : 'MACD di bawah signal');
+  add('Histogram MACD', mHist > mHistPrev ? 1 : -1, mHist > mHistPrev ? 'Histogram menguat' : 'Histogram melemah');
+
+  const bbS = last <= bbL ? 2 : last >= bbU ? -2 : 0;
+  add('Bollinger Band', bbS, bbS > 0 ? 'Dekat band bawah (murah)' : bbS < 0 ? 'Dekat band atas (mahal)' : 'Berada di tengah band');
+
+  add(`Momentum 10 candle (${pctStr(mom, 1)})`, mom > 2 ? 1 : mom < -2 ? -1 : 0, mom > 2 ? 'Momentum naik' : mom < -2 ? 'Momentum turun' : 'Netral');
+
+  const bullCandle = lc.close >= lc.open;
+  const vs = volRatio > 1.5 ? (bullCandle ? 1 : -1) : 0;
+  add('Volume', vs, `Rasio ${volRatio.toFixed(2)}x rata-rata ${vs > 0 ? '(beli kuat)' : vs < 0 ? '(jual kuat)' : ''}`);
+
+  const maxAbs = e200 != null ? 13 : 11;
+  const pscore = clamp(score / maxAbs * 100, -100, 100);
+
+  const hi50 = Math.max(...h.slice(-50)), lo50 = Math.min(...l.slice(-50));
+  const long = pscore >= 0;
+  const plan = {
+    long,
+    entry: last,
+    sl: long ? last - 1.5 * at : last + 1.5 * at,
+    tp1: long ? last + 2 * at : last - 2 * at,
+    tp2: long ? last + 3 * at : last - 3 * at,
+    slPct: 1.5 * at / last * 100,
+    rr1: 2 / 1.5,
+    rr2: 3 / 1.5
+  };
+
+  return {
+    score: pscore, verdict: verdictOf(pscore), signals, last,
+    e20, e50, e200, rsi: r, macdLine: mLine, macdSig: mSig, macdHist: mHist,
+    bbU, bbL, bbM, atr: at, volRatio, mom, plan,
+    sr: {
+      s20: Math.min(...l.slice(-20)), r20: Math.max(...h.slice(-20)),
+      s50: lo50, r50: hi50
+    },
+    fib: [0.236, 0.382, 0.5, 0.618, 0.786].map(f => ({ f, p: hi50 - (hi50 - lo50) * f }))
+  };
+}
+
+/* =========================================================
+   DATA: Binance Futures (publik) + fallback demo
+   ========================================================= */
+async function jget(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function setOnline(live) {
+  state.live = live;
+  $('statusDot').className = 'inline-block w-2 h-2 rounded-full ' + (live ? 'bg-green-400 animate-pulse' : 'bg-amber-400');
+  $('statusText').textContent = live ? 'LIVE • Binance Futures' : 'DEMO • data simulasi (API tidak terjangkau)';
+}
+
+async function fetchTickers() {
+  try {
+    const [t, p] = await Promise.all([jget(BASE + '/fapi/v1/ticker/24hr'), jget(BASE + '/fapi/v1/premiumIndex')]);
+    const tk = {}, pm = {};
+    t.forEach(x => { if (COIN_SET.has(x.symbol)) tk[x.symbol] = { price: +x.lastPrice, change: +x.priceChangePercent, high: +x.highPrice, low: +x.lowPrice, vol: +x.quoteVolume }; });
+    p.forEach(x => { if (COIN_SET.has(x.symbol)) pm[x.symbol] = { funding: +x.lastFundingRate, mark: +x.markPrice, next: +x.nextFundingTime }; });
+    if (Object.keys(tk).length) { state.tickers = tk; state.premium = pm; setOnline(true); return; }
+    throw new Error('empty');
+  } catch (e) {
+    simulateTickers();
+    setOnline(false);
+  }
+}
+
+function simulateTickers() {
+  COINS.forEach(c => {
+    const prev = state.tickers[c.s];
+    const base = DEMO_PRICE[c.s];
+    const price = prev ? prev.price * (1 + (Math.random() - 0.5) * 0.002) : base * (1 + (Math.random() - 0.5) * 0.02);
+    const change = prev ? clamp(prev.change + (Math.random() - 0.5) * 0.1, -15, 15) : (Math.random() - 0.45) * 8;
+    state.tickers[c.s] = { price, change, high: price * 1.02, low: price * 0.98, vol: (Math.random() * 5 + 0.5) * 1e9 * (c.s === 'BTCUSDT' ? 3 : 1) };
+    state.premium[c.s] = { funding: (Math.random() - 0.4) * 0.0006, mark: price * 1.0002, next: Date.now() + Math.random() * 8 * 3600e3 };
+  });
+}
+
+function demoKlines(sym, tf, n = 300) {
+  const ms = TF_MS[tf];
+  const end = Math.floor(Date.now() / ms) * ms;
+  let close = state.tickers[sym]?.price || DEMO_PRICE[sym];
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    const open = close * (1 + (Math.random() - 0.5) * 0.012);
+    const high = Math.max(open, close) * (1 + Math.random() * 0.004);
+    const low = Math.min(open, close) * (1 - Math.random() * 0.004);
+    const volume = (Math.random() * 0.8 + 0.2) * 1000;
+    arr.unshift({ time: Math.floor((end - i * ms) / 1000), open, high, low, close, volume });
+    close = open;
+  }
+  return arr;
+}
+
+async function fetchKlines(sym, tf, limit = 300) {
+  try {
+    const k = await jget(`${BASE}/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${limit}`);
+    return k.map(x => ({ time: Math.floor(x[0] / 1000), open: +x[1], high: +x[2], low: +x[3], close: +x[4], volume: +x[5] }));
+  } catch (e) {
+    return demoKlines(sym, tf, limit);
+  }
+}
+
+async function fetchFG() {
+  try {
+    const j = await jget('https://api.alternative.me/fng/?limit=1');
+    const d = j.data[0];
+    const v = +d.value;
+    $('fgValue').textContent = v;
+    $('fgValue').className = 'text-2xl font-bold ' + (v < 25 ? 'text-red-500' : v < 45 ? 'text-orange-400' : v < 55 ? 'text-yellow-300' : v < 75 ? 'text-lime-400' : 'text-green-400');
+    $('fgLabel').textContent = d.value_classification;
+  } catch (e) {
+    $('fgValue').textContent = '--';
+    $('fgLabel').textContent = 'Tidak tersedia';
+  }
+}
+
+/* =========================================================
+   HEADER & HOME
+   ========================================================= */
+function renderHeader() {
+  const t = state.tickers[state.symbol];
+  if (!t) return;
+  $('hdrPrice').textContent = fmtP(t.price);
+  $('hdrChange').textContent = pctStr(t.change);
+  $('hdrChange').className = 'text-sm font-semibold ' + colorC(t.change);
+}
+
+function renderHome() {
+  const list = COINS.map(c => ({ ...c, t: state.tickers[c.s], f: state.premium[c.s] })).filter(x => x.t);
+  let gain = 0, loss = 0;
+  list.forEach(x => x.t.change >= 0 ? gain++ : loss++);
+  $('gainers').textContent = gain;
+  $('losers').textContent = loss;
+  const sorted = [...list].sort((a, b) =>
+    state.sortBy === 'vol' ? b.t.vol - a.t.vol :
+    state.sortBy === 'gain' ? b.t.change - a.t.change :
+    a.t.change - b.t.change);
+  $('coinList').innerHTML = sorted.map(x => `
+    <button data-sym="${x.s}" class="w-full flex items-center justify-between py-3 text-left">
+      <div>
+        <div class="font-semibold">${baseName(x.s)}<span class="text-slate-500 text-xs">/USDT</span></div>
+        <div class="text-[11px] text-slate-500">Vol ${fmtVol(x.t.vol)} • Funding ${((x.f?.funding || 0) * 100).toFixed(4)}%</div>
+      </div>
+      <div class="text-right">
+        <div class="font-semibold tabular-nums">${fmtP(x.t.price)}</div>
+        <div class="text-xs font-semibold ${colorC(x.t.change)}">${pctStr(x.t.change)}</div>
+      </div>
+    </button>`).join('');
+}
+
+/* =========================================================
+   CHART
+   ========================================================= */
+let chart, candleS, ema20S, ema50S, bbUS, bbLS, volS;
+
+function initChart() {
+  const box = $('chartBox');
+  chart = LightweightCharts.createChart(box, {
+    width: box.clientWidth || window.innerWidth - 32,
+    height: 320,
+    layout: { background: { type: 'solid', color: '#0b1220' }, textColor: '#94a3b8', fontSize: 11 },
+    grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+    timeScale: { timeVisible: true, borderColor: '#334155' },
+    rightPriceScale: { borderColor: '#334155', scaleMargins: { top: 0.05, bottom: 0.25 } },
+    crosshair: { mode: 1 }
+  });
+  candleS = chart.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444' });
+  const lineOpt = { lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+  ema20S = chart.addLineSeries({ ...lineOpt, color: '#facc15' });
+  ema50S = chart.addLineSeries({ ...lineOpt, color: '#38bdf8' });
+  bbUS = chart.addLineSeries({ ...lineOpt, lineWidth: 1, lineStyle: 2, color: '#a78bfa' });
+  bbLS = chart.addLineSeries({ ...lineOpt, lineWidth: 1, lineStyle: 2, color: '#a78bfa' });
+  volS = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false });
+  new ResizeObserver(() => { if (box.clientWidth) chart.applyOptions({ width: box.clientWidth }); }).observe(box);
+}
+
+function applyToggles() {
+  if (!chart) return;
+  ema20S.applyOptions({ visible: $('tEma').checked });
+  ema50S.applyOptions({ visible: $('tEma').checked });
+  bbUS.applyOptions({ visible: $('tBb').checked });
+  bbLS.applyOptions({ visible: $('tBb').checked });
+  volS.applyOptions({ visible: $('tVol').checked });
+}
+
+function drawPlanLines() {
+  if (!candleS) return;
+  state.priceLines.forEach(l => candleS.removePriceLine(l));
+  state.priceLines = [];
+  const a = state.chartA;
+  if (!a || !$('tPlan').checked) return;
+  const p = a.plan;
+  const mk = (price, color, title) => candleS.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title });
+  state.priceLines.push(mk(p.entry, '#e2e8f0', 'ENTRY'));
+  state.priceLines.push(mk(p.sl, '#ef4444', 'SL'));
+  state.priceLines.push(mk(p.tp1, '#22c55e', 'TP1'));
+  state.priceLines.push(mk(p.tp2, '#16a34a', 'TP2'));
+}
+
+function drawChart(data, fit) {
+  const c = data.map(d => d.close);
+  candleS.setData(data.map(d => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close })));
+  const toLine = arr => arr.map((v, i) => v == null ? null : { time: data[i].time, value: v }).filter(Boolean);
+  ema20S.setData(toLine(ema(c, 20)));
+  ema50S.setData(toLine(ema(c, 50)));
+  const bb = bollinger(c, 20, 2);
+  bbUS.setData(toLine(bb.upper));
+  bbLS.setData(toLine(bb.lower));
+  volS.setData(data.map(d => ({ time: d.time, value: d.volume, color: d.close >= d.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)' })));
+  applyToggles();
+  if (fit) chart.timeScale().fitContent();
+}
+
+function renderStats() {
+  const t = state.tickers[state.symbol];
+  if (!t) return;
+  $('statGrid').innerHTML =
+    statCard('Perubahan 24j', pctStr(t.change), colorC(t.change)) +
+    statCard('High 24j', fmtP(t.high)) +
+    statCard('Low 24j', fmtP(t.low)) +
+    `<div class="col-span-3 text-center text-xs text-slate-500">Volume 24j: ${fmtVol(t.vol)} USDT • Funding: ${((state.premium[state.symbol]?.funding || 0) * 100).toFixed(4)}%</div>`;
+}
+
+function analysisCardHTML(a, tf, sym) {
+  const vc = verdictCls(a.verdict);
+  return `
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="text-xs text-slate-400">Analisa ${baseName(sym)} • TF ${tf}</div>
+        <div class="text-xl font-bold ${vc}">${a.verdict}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs text-slate-400">Skor</div>
+        <div class="text-xl font-bold tabular-nums ${vc}">${a.score > 0 ? '+' : ''}${a.score.toFixed(0)}</div>
+      </div>
+    </div>
+    ${scoreBar(a.score)}
+    <div class="grid grid-cols-2 gap-2 text-xs mt-4">
+      <div class="kv"><span>RSI(14)</span><b>${fmtN(a.rsi, 1)}</b></div>
+      <div class="kv"><span>ATR(14)</span><b>${fmtP(a.atr)}</b></div>
+      <div class="kv"><span>EMA20</span><b>${fmtP(a.e20)}</b></div>
+      <div class="kv"><span>EMA50</span><b>${fmtP(a.e50)}</b></div>
+      <div class="kv"><span>BB Atas</span><b>${fmtP(a.bbU)}</b></div>
+      <div class="kv"><span>BB Bawah</span><b>${fmtP(a.bbL)}</b></div>
+    </div>
+    <h3 class="font-semibold text-sm mt-4 mb-2">Rincian Sinyal</h3>
+    <div class="space-y-1.5">
+      ${a.signals.map(s => `
+        <div class="flex justify-between gap-2 text-xs border-b border-slate-800 pb-1.5">
+          <span class="text-slate-300">${s.name}</span>
+          <span class="text-right ${s.s > 0 ? 'text-green-400' : s.s < 0 ? 'text-red-400' : 'text-slate-400'}">${s.note}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+async function loadChart(fit = false) {
+  const sym = state.symbol, tf = state.tf;
+  if (!chart) initChart();
+  const data = await fetchKlines(sym, tf, 300);
+  if (sym !== state.symbol || tf !== state.tf) return;
+  state.klines = data;
+  drawChart(data, fit);
+  renderStats();
+  const a = analyze(data);
+  state.chartA = a;
+  $('analysisCardChart').innerHTML = analysisCardHTML(a, tf, sym);
+  drawPlanLines();
+}
+
+function renderTfBar() {
+  $('tfBar').innerHTML = TFS.map(tf =>
+    `<button data-tf="${tf}" class="tfBtn px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 ${tf === state.tf ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${tf}</button>`
+  ).join('');
+}
+
+/* =========================================================
+   SINYAL MULTI-TIMEFRAME
+   ========================================================= */
+async function loadMTF() {
+  const sym = state.symbol;
+  const results = await Promise.all(MTF.map(tf => fetchKlines(sym, tf, 250).then(d => ({ tf, d }))));
+  if (sym !== state.symbol) return;
+  state.mtf = {};
+  results.forEach(r => { state.mtf[r.tf] = { data: r.d, a: analyze(r.d) }; });
+  renderMTF();
+}
+
+function renderMTF() {
+  const sym = state.symbol;
+  if (!Object.keys(state.mtf).length) return;
+  const avg = MTF.reduce((s, tf) => s + state.mtf[tf].a.score * MTF_W[tf], 0);
+  const vc = verdictCls(verdictOf(avg));
+  $('mtfVerdict').innerHTML = `
+    <div class="text-xs text-slate-400">Kesimpulan Multi-Timeframe • ${baseName(sym)}/USDT</div>
+    <div class="text-2xl font-bold mt-1 ${vc}">${verdictOf(avg)}</div>
+    <div class="text-xs text-slate-400 mt-1">Skor gabungan ${avg > 0 ? '+' : ''}${avg.toFixed(0)} (TF besar diberi bobot lebih).</div>
+    ${scoreBar(avg)}`;
+
+  $('mtfTable').innerHTML = `
+    <div class="grid grid-cols-6 text-[11px] text-slate-500 px-2">
+      <span>TF</span><span class="col-span-2">Harga</span><span>RSI</span><span>Skor</span><span>Arah</span>
+    </div>
+    ${MTF.map(tf => {
+      const a = state.mtf[tf].a;
+      return `<div class="grid grid-cols-6 items-center bg-slate-900 rounded-lg px-2 py-2 text-xs tabular-nums">
+        <span class="font-bold">${tf}</span>
+        <span class="col-span-2">${fmtP(a.last)}</span>
+        <span class="${a.rsi >= 70 ? 'text-red-400' : a.rsi <= 30 ? 'text-green-400' : ''}">${fmtN(a.rsi, 0)}</span>
+        <span class="${colorC(a.score)} font-semibold">${a.score > 0 ? '+' : ''}${a.score.toFixed(0)}</span>
+        <span class="${verdictCls(a.verdict)} font-semibold">${a.score >= 15 ? 'LONG' : a.score <= -15 ? 'SHORT' : 'NETRAL'}</span>
+      </div>`;
+    }).join('')}`;
+
+  // Rencana trade
+  const ptf = $('planTf').value;
+  const pa = state.mtf[ptf].a;
+  const p = pa.plan;
+  const neutral = pa.verdict.includes('NETRAL');
+  $('planBox').innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-slate-400 text-xs">Berdasarkan TF ${ptf}</span>
+      <span class="px-3 py-1 rounded-full text-xs font-bold ${p.long ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${p.long ? 'LONG' : 'SHORT'}</span>
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="kv"><span>Entry</span><b>${fmtP(p.entry)}</b></div>
+      <div class="kv"><span>Stop Loss</span><b class="text-red-400">${fmtP(p.sl)}</b></div>
+      <div class="kv"><span>TP1 (R:R ${p.rr1.toFixed(2)})</span><b class="text-green-400">${fmtP(p.tp1)}</b></div>
+      <div class="kv"><span>TP2 (R:R ${p.rr2.toFixed(2)})</span><b class="text-green-400">${fmtP(p.tp2)}</b></div>
+      <div class="kv col-span-2"><span>Jarak SL</span><b>${fmtN(p.slPct, 2)}% dari entry</b></div>
+    </div>
+    <p class="text-xs mt-3 ${neutral ? 'text-yellow-300' : 'text-slate-400'} leading-relaxed">
+      ${neutral ? '⚠️ Sinyal belum kuat (netral). Lebih aman menunggu konfirmasi breakout / pullback.' : '✅ Sinyal cukup kuat. Pastikan risiko per trade sesuai manajemen risiko.'}
+      SL &amp; TP dihitung dari ATR(14) sehingga menyesuaikan volatilitas pasar. Ini bukan jaminan hasil.
+    </p>`;
+
+  // S/R & Fibonacci
+  const sr = pa.sr;
+  $('srBox').innerHTML = `
+    <div class="kv"><span>Resistance 20 candle</span><b class="text-red-400">${fmtP(sr.r20)}</b></div>
+    <div class="kv"><span>Support 20 candle</span><b class="text-green-400">${fmtP(sr.s20)}</b></div>
+    <div class="kv"><span>Resistance 50 candle</span><b class="text-red-400">${fmtP(sr.r50)}</b></div>
+    <div class="kv"><span>Support 50 candle</span><b class="text-green-400">${fmtP(sr.s50)}</b></div>
+    <h3 class="font-semibold pt-2">Fibonacci Retracement (50 candle)</h3>
+    ${pa.fib.map(x => `<div class="kv"><span>Fib ${(x.f * 100).toFixed(1)}%</span><b>${fmtP(x.p)}</b></div>`).join('')}`;
+}
+
+/* =========================================================
+   KALKULATOR POSISI
+   ========================================================= */
+function renderSideButtons() {
+  document.querySelectorAll('.sideBtn').forEach(b => {
+    const on = b.dataset.side === state.calcSide;
+    b.classList.toggle('bg-green-600', on && state.calcSide === 'long');
+    b.classList.toggle('bg-red-600', on && state.calcSide === 'short');
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('border-transparent', on);
+    b.classList.toggle('bg-slate-800', !on);
+    b.classList.toggle('text-slate-300', !on);
+  });
+}
+
+function calcUpdate() {
+  const side = state.calcSide;
+  const g = id => +$(id).value || 0;
+  const entry = g('cEntry'), sl = g('cSl'), tp = g('cTp'), margin = g('cMargin');
+  const lev = g('cLev') || 1, bal = g('cBal'), risk = g('cRisk');
+  $('cLevVal').textContent = lev;
+  const out = $('calcOut');
+  if (!entry || !margin) {
+    out.innerHTML = `<p class="text-sm text-slate-400">Isi harga entry dan margin untuk melihat hasil perhitungan.</p>`;
+    return;
+  }
+  const dir = side === 'long' ? 1 : -1;
+  const notional = margin * lev;
+  const qty = notional / entry;
+  const mmr = 0.004;
+  const liq = side === 'long' ? entry * (1 - 1 / lev + mmr) : entry * (1 + 1 / lev - mmr);
+  const fee = notional * FEE * 2;
+  const pnlAt = p => dir * (p - entry) / entry * notional;
+  const warns = [];
+  let lossNet = null, profit1 = null, rr = null, maxMarginHtml = '-';
+
+  if (sl) {
+    lossNet = pnlAt(sl) - fee;
+    if ((side === 'long' && sl >= entry) || (side === 'short' && sl <= entry)) warns.push('Stop Loss berada di sisi yang salah untuk posisi ' + side.toUpperCase() + '.');
+    if ((side === 'long' && liq >= sl) || (side === 'short' && liq <= sl)) warns.push(`Harga likuidasi (${fmtP(liq)}) berada sebelum SL. Turunkan leverage atau perlebar jarak SL.`);
+  }
+  if (tp) {
+    profit1 = pnlAt(tp) - fee;
+    if ((side === 'long' && tp <= entry) || (side === 'short' && tp >= entry)) warns.push('Take Profit berada di sisi yang salah.');
+  }
+  if (sl && tp) {
+    const riskDist = dir * (entry - sl);
+    const rewDist = dir * (tp - entry);
+    if (riskDist > 0 && rewDist > 0) rr = rewDist / riskDist;
+  }
+  if (bal && risk && sl) {
+    const riskAmt = bal * risk / 100;
+    const dist = Math.abs(entry - sl) / entry;
+    if (dist > 0) {
+      const maxNotional = riskAmt / dist;
+      const maxMargin = maxNotional / lev;
+      maxMarginHtml = `${fmtN(maxMargin, 2)} USDT`;
+      if (lossNet !== null && Math.abs(Math.min(lossNet, 0)) > riskAmt * 1.01)
+        warns.push(`Kerugian di SL (${fmtN(Math.abs(lossNet), 2)} USDT) melebihi batas risiko ${risk}% (${fmtN(riskAmt, 2)} USDT).`);
+    }
+  }
+  if (bal && margin > bal) warns.push('Margin melebihi saldo yang kamu masukkan.');
+  if (lev > 20) warns.push('Leverage di atas 20x sangat berisiko untuk pemula.');
+
+  const cell = (label, val, cls = '') => `<div class="kv flex-col !items-start gap-0.5"><span class="text-[11px]">${label}</span><b class="${cls}">${val}</b></div>`;
+
+  out.innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-semibold">Hasil Kalkulasi</h2>
+      <span class="px-3 py-1 rounded-full text-xs font-bold ${side === 'long' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${side.toUpperCase()} • ${lev}x</span>
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      ${cell('Nilai posisi (notional)', fmtN(notional, 2) + ' USDT')}
+      ${cell('Jumlah koin', fmtN(qty, 4) + ' ' + baseName(state.symbol))}
+      ${cell('Perkiraan harga likuidasi', fmtP(liq), 'text-orange-400')}
+      ${cell('Biaya fee (perkiraan)', fmtN(fee, 2) + ' USDT')}
+      ${cell('PnL di Stop Loss (net)', lossNet === null ? '-' : fmtN(lossNet, 2) + ' USDT', lossNet === null ? '' : colorC(lossNet))}
+      ${cell('PnL di Take Profit (net)', profit1 === null ? '-' : fmtN(profit1, 2) + ' USDT', profit1 === null ? '' : colorC(profit1))}
+      ${cell('Risk : Reward', rr === null ? '-' : '1 : ' + fmtN(rr, 2), rr && rr >= 2 ? 'text-green-400' : rr && rr < 1 ? 'text-red-400' : 'text-yellow-300')}
+      ${cell('Margin maks. sesuai risiko', maxMarginHtml, 'text-cyan-400')}
+    </div>
+    ${warns.length ? `<div class="mt-3 space-y-1.5">${warns.map(w => `<div class="text-xs bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg p-2">⚠️ ${w}</div>`).join('')}</div>` : `<div class="mt-3 text-xs bg-green-500/10 border border-green-500/30 text-green-300 rounded-lg p-2">✅ Parameter terlihat wajar.</div>`}
+    <p class="text-[10px] text-slate-500 mt-3 leading-relaxed">Perhitungan likuidasi adalah perkiraan sederhana (isolated margin, MMR 0.4%). Selalu cek angka resmi di exchange. Fee dihitung 0.04% per sisi.</p>`;
+}
+
+async function fillFromMarket() {
+  const t = state.tickers[state.symbol];
+  if (!t) return toast('Data harga belum tersedia');
+  const k = state.klines || await fetchKlines(state.symbol, '1h', 250);
+  const a = analyze(k);
+  const p = t.price, at = a.atr || p * 0.01;
+  const long = state.calcSide === 'long';
+  $('cEntry').value = roundP(p);
+  $('cSl').value = roundP(long ? p - 1.5 * at : p + 1.5 * at);
+  $('cTp').value = roundP(long ? p + 3 * at : p - 3 * at);
+  calcUpdate();
+  toast('Entry, SL & TP diisi dari harga pasar + ATR');
+}
+
+/* =========================================================
+   FUNDING & OPEN INTEREST
+   ========================================================= */
+async function loadFunding() {
+  const rows = await Promise.all(COINS.map(async c => {
+    const f = state.premium[c.s], t = state.tickers[c.s];
+    let oiUsd;
+    try {
+      const o = await jget(`${BASE}/fapi/v1/openInterest?symbol=${c.s}`);
+      oiUsd = (+o.openInterest) * (f?.mark || t?.price || 0);
+    } catch (e) {
+      oiUsd = (t?.vol || 1e8) * (0.3 + Math.random() * 0.5);
+    }
+    return { s: c.s, oiUsd, f, t };
+  }));
+  rows.sort((a, b) => b.oiUsd - a.oiUsd);
+
+  $('fundingList').innerHTML = rows.map(r => {
+    const fr = r.f?.funding || 0;
+    const cls = fr > 0.0001 ? 'text-red-400' : fr < -0.0001 ? 'text-green-400' : 'text-slate-300';
+    const label = fr > 0.0001 ? 'Long ramai' : fr < -0.0001 ? 'Short ramai' : 'Seimbang';
+    const ms = (r.f?.next || Date.now()) - Date.now();
+    const hh = Math.max(0, Math.floor(ms / 3600e3)), mm = Math.max(0, Math.floor(ms % 3600e3 / 60e3));
+    return `<div class="flex items-center justify-between py-2.5">
+      <div>
+        <div class="font-semibold">${baseName(r.s)}/USDT</div>
+        <div class="text-[11px] text-slate-500">OI ${fmtVol(r.oiUsd)} USDT • ${label}</div>
+      </div>
+      <div class="text-right">
+        <div class="font-bold tabular-nums ${cls}">${(fr * 100).toFixed(4)}%</div>
+        <div class="text-[11px] text-slate-500">Tahunan ${(fr * 3 * 365 * 100).toFixed(1)}% • ${hh}j ${mm}m</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const lsRes = await Promise.all(COINS.slice(0, 6).map(async c => {
+    try {
+      const j = await jget(`${BASE}/futures/data/globalLongShortAccountRatio?symbol=${c.s}&period=1h&limit=1`);
+      return { s: c.s, long: (+j[0].longAccount) * 100, ratio: +j[0].longShortRatio };
+    } catch (e) {
+      const L = (0.4 + Math.random() * 0.25) * 100;
+      return { s: c.s, long: L, ratio: L / (100 - L) };
+    }
+  }));
+  $('lsList').innerHTML = lsRes.map(x => `
+    <div>
+      <div class="flex justify-between text-xs mb-1">
+        <span class="font-semibold">${baseName(x.s)}</span>
+        <span class="text-slate-400">L ${x.long.toFixed(1)}% • S ${(100 - x.long).toFixed(1)}% • rasio ${x.ratio.toFixed(2)}</span>
+      </div>
+      <div class="flex h-2 rounded-full overflow-hidden">
+        <div style="width:${x.long}%" class="bg-green-500"></div>
+        <div style="width:${100 - x.long}%" class="bg-red-500"></div>
+      </div>
+    </div>`).join('');
+}
+
+/* =========================================================
+   JURNAL TRADING
+   ========================================================= */
+function jCalc(t) {
+  const notional = t.margin * t.lev;
+  const gross = (t.side === 'long' ? 1 : -1) * (t.exit - t.entry) / t.entry * notional;
+  const fee = notional * FEE * 2;
+  const pnl = gross - fee;
+  const roi = t.margin ? pnl / t.margin * 100 : 0;
+  return { pnl, roi };
+}
+
+function renderJournal() {
+  const J = state.journal.map(t => ({ ...t, ...jCalc(t) }));
+  const n = J.length;
+  const wins = J.filter(t => t.pnl > 0).length;
+  const total = J.reduce((s, t) => s + t.pnl, 0);
+  const avgRoi = n ? J.reduce((s, t) => s + t.roi, 0) / n : 0;
+  $('jStats').innerHTML =
+    statCard('Total Trade', n) +
+    statCard('Win Rate', n ? (wins / n * 100).toFixed(1) + '%' : '0%') +
+    statCard('Total PnL', (total >= 0 ? '+' : '') + fmtN(total) + ' USDT', colorC(total)) +
+    statCard('Rata-rata ROI', pctStr(avgRoi, 1), colorC(avgRoi));
+
+  $('jList').innerHTML = n ? J.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => `
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="font-bold">${baseName(t.sym)}</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full ${t.side === 'long' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${t.side.toUpperCase()} ${t.lev}x</span>
+        </div>
+        <span class="text-[10px] text-slate-500">${new Date(t.date).toLocaleDateString('id-ID')}</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-xs mt-2">
+        <div><div class="text-slate-500">Entry</div><div class="tabular-nums">${fmtP(t.entry)}</div></div>
+        <div><div class="text-slate-500">Exit</div><div class="tabular-nums">${fmtP(t.exit)}</div></div>
+        <div><div class="text-slate-500">PnL</div><div class="font-bold tabular-nums ${colorC(t.pnl)}">${t.pnl >= 0 ? '+' : ''}${fmtN(t.pnl)} (${pctStr(t.roi, 1)})</div></div>
+      </div>
+      ${t.note ? `<p class="text-xs text-slate-400 mt-2">📝 ${t.note}</p>` : ''}
+      <button data-del="${i}" class="text-xs text-red-400 mt-2">Hapus</button>
+    </div>`).join('') : '<p class="text-sm text-slate-500">Belum ada trade tercatat.</p>';
+}
+
+/* =========================================================
+   ALERT HARGA
+   ========================================================= */
+function renderAlerts() {
+  $('aList').innerHTML = state.alerts.length ? state.alerts.map((a, i) => ({ a, i })).reverse().map(({ a, i }) => `
+    <div class="flex items-center justify-between bg-slate-900 rounded-lg p-3 border border-slate-800">
+      <div>
+        <div class="font-semibold">${baseName(a.sym)}/USDT</div>
+        <div class="text-xs text-slate-400">${a.cond === 'above' ? 'Naik ke ≥' : 'Turun ke ≤'} ${fmtP(a.price)}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs ${a.active ? 'text-cyan-400' : 'text-green-400'}">${a.active ? '⏳ Menunggu' : '✅ Terpicu @ ' + fmtP(a.triggeredPrice)}</div>
+        <button data-adel="${i}" class="text-xs text-red-400 mt-1">Hapus</button>
+      </div>
+    </div>`).join('') : '<p class="text-sm text-slate-500">Belum ada alert.</p>';
+}
+
+function checkAlerts() {
+  let changed = false;
+  state.alerts.forEach(a => {
+    if (!a.active) return;
+    const t = state.tickers[a.sym];
+    if (!t) return;
+    const hit = a.cond === 'above' ? t.price >= a.price : t.price <= a.price;
+    if (hit) {
+      a.active = false;
+      a.triggeredPrice = t.price;
+      a.triggeredAt = Date.now();
+      changed = true;
+      notify(`🔔 ${baseName(a.sym)} ${a.cond === 'above' ? 'naik ke' : 'turun ke'} ${fmtP(a.price)} (sekarang ${fmtP(t.price)})`);
+    }
+  });
+  if (changed) { save('cfp_alerts', state.alerts); renderAlerts(); }
+}
+
+/* =========================================================
+   NAVIGASI & SIMBOL
+   ========================================================= */
+function show(view) {
+  state.view = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + view));
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    const on = b.dataset.view === view;
+    b.classList.toggle('active', on);
+    b.classList.toggle('text-cyan-400', on);
+    b.classList.toggle('text-slate-400', !on);
+  });
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (view === 'home') renderHome();
+  if (view === 'chart') loadChart(true);
+  if (view === 'sinyal') loadMTF();
+  if (view === 'calc') {
+    renderSideButtons();
+    const t = state.tickers[state.symbol];
+    if (!$('cEntry').value && t) $('cEntry').value = roundP(t.price);
+    calcUpdate();
+  }
+  if (view === 'funding') loadFunding();
+  if (view === 'journal') renderJournal();
+  if (view === 'alert') renderAlerts();
+}
+
+function setSymbol(sym) {
+  state.symbol = sym;
+  $('globalSymbol').value = sym;
+  $('jSym').value = sym;
+  $('aSym').value = sym;
+  state.klines = null;
+  renderHeader();
+  if (state.view === 'home') renderHome();
+  if (state.view === 'chart') loadChart(true);
+  if (state.view === 'sinyal') loadMTF();
+}
+
+/* =========================================================
+   EVENT LISTENERS
+   ========================================================= */
+function bindEvents() {
+  document.querySelectorAll('#bottomNav [data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+
+  $('globalSymbol').addEventListener('change', e => setSymbol(e.target.value));
+
+  $('coinList').addEventListener('click', e => {
+    const b = e.target.closest('[data-sym]');
+    if (!b) return;
+    setSymbol(b.dataset.sym);
+    show('chart');
+  });
+
+  $('sortSel').addEventListener('change', e => { state.sortBy = e.target.value; renderHome(); });
+
+  $('tfBar').addEventListener('click', e => {
+    const b = e.target.closest('[data-tf]');
+    if (!b) return;
+    state.tf = b.dataset.tf;
+    renderTfBar();
+    loadChart(true);
+  });
+
+  ['tEma', 'tBb', 'tVol'].forEach(id => $(id).addEventListener('change', applyToggles));
+  $('tPlan').addEventListener('change', drawPlanLines);
+
+  $('planTf').addEventListener('change', renderMTF);
+
+  document.querySelectorAll('.sideBtn').forEach(b => b.addEventListener('click', () => {
+    state.calcSide = b.dataset.side;
+    renderSideButtons();
+    calcUpdate();
+  }));
+  ['cBal', 'cRisk', 'cEntry', 'cSl', 'cTp', 'cMargin', 'cLev'].forEach(id => $(id).addEventListener('input', calcUpdate));
+  $('cFillPrice').addEventListener('click', fillFromMarket);
+
+  $('jForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = {
+      id: Date.now(),
+      date: new Date().toISOString(),
+      sym: $('jSym').value,
+      side: $('jSide').value,
+      entry: +$('jEntry').value,
+      exit: +$('jExit').value,
+      margin: +$('jMargin').value,
+      lev: +$('jLev').value || 1,
+      note: $('jNote').value.trim()
+    };
+    if (!t.entry || !t.exit || !t.margin) return toast('Lengkapi entry, exit, dan margin');
+    state.journal.push(t);
+    save('cfp_journal', state.journal);
+    $('jForm').reset();
+    $('jLev').value = 10;
+    $('jSym').value = state.symbol;
+    renderJournal();
+    toast('Trade tersimpan ✅');
+  });
+  $('jList').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    if (!confirm('Hapus trade ini?')) return;
+    state.journal.splice(+b.dataset.del, 1);
+    save('cfp_journal', state.journal);
+    renderJournal();
+  });
+
+  $('aForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const price = +$('aPrice').value;
+    if (!price) return toast('Masukkan target harga');
+    state.alerts.push({ id: Date.now(), sym: $('aSym').value, cond: $('aCond').value, price, active: true });
+    save('cfp_alerts', state.alerts);
+    $('aPrice').value = '';
+    renderAlerts();
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    toast('Alert dipasang 🔔');
+  });
+  $('aList').addEventListener('click', e => {
+    const b = e.target.closest('[data-adel]');
+    if (!b) return;
+    state.alerts.splice(+b.dataset.adel, 1);
+    save('cfp_alerts', state.alerts);
+    renderAlerts();
+  });
+}
+
+/* =========================================================
+   LOOP & INIT
+   ========================================================= */
+async function tickLoop() {
+  await fetchTickers();
+  renderHeader();
+  if (state.view === 'home') renderHome();
+  checkAlerts();
+  // update candle terakhir secara live
+  const t = state.tickers[state.symbol];
+  if (state.view === 'chart' && chart && state.klines && t) {
+    const last = state.klines[state.klines.length - 1];
+    const p = t.price;
+    candleS.update({ time: last.time, open: last.open, high: Math.max(last.high, p), low: Math.min(last.low, p), close: p });
+  }
+}
+
+function init() {
+  const opts = COINS.map(c => `<option value="${c.s}">${baseName(c.s)}/USDT</option>`).join('');
+  ['globalSymbol', 'aSym', 'jSym'].forEach(id => $(id).innerHTML = opts);
+  $('globalSymbol').value = state.symbol;
+  $('aSym').value = state.symbol;
+  $('jSym').value = state.symbol;
+  renderTfBar();
+  bindEvents();
+
+  setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString('id-ID'); }, 1000);
+  $('clock').textContent = new Date().toLocaleTimeString('id-ID');
+
+  fetchTickers().then(() => { renderHeader(); renderHome(); checkAlerts(); });
+  fetchFG();
+
+  setInterval(tickLoop, 5000);
+  setInterval(() => {
+    if (state.view === 'chart') loadChart(false);
+    if (state.view === 'sinyal') loadMTF();
+  }, 20000);
+  setInterval(() => { if (state.view === 'funding') loadFunding(); }, 30000);
+  setInterval(fetchFG, 10 * 60e3);
+
+  show('home');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
